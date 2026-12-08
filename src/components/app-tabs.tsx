@@ -20,19 +20,19 @@ export default function AppTabs() {
       }}>
       <Tabs.Screen name="index" options={{
         title: 'Listen',
-        tabBarIcon: ({ color, size }) => <Ionicons name="play-circle" color={color} size={size} />,
+        tabBarIcon: ({ color, size }) => <Ionicons name="play-circle" color={typeof color === "string" ? color : palette.secondary} size={size} />,
       }} />
       <Tabs.Screen name="explore" options={{
         title: 'Add Music',
-        tabBarIcon: ({ color, size }) => <Ionicons name="add-circle" color={color} size={size} />,
+        tabBarIcon: ({ color, size }) => <Ionicons name="add-circle" color={typeof color === "string" ? color : palette.secondary} size={size} />,
       }} />
       <Tabs.Screen name="queue" options={{
         title: 'Activity',
-        tabBarIcon: ({ color, size }) => <Ionicons name="time" color={color} size={size} />,
+        tabBarIcon: ({ color, size }) => <Ionicons name="time" color={typeof color === "string" ? color : palette.secondary} size={size} />,
       }} />
       <Tabs.Screen name="settings" options={{
         title: 'Settings',
-        tabBarIcon: ({ color, size }) => <Ionicons name="settings" color={color} size={size} />,
+        tabBarIcon: ({ color, size }) => <Ionicons name="settings" color={typeof color === "string" ? color : palette.secondary} size={size} />,
       }} />
     </Tabs>
   );

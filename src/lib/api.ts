@@ -1,5 +1,4 @@
-export const API_URL =
-  process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || 'http://192.168.1.18:8765';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
 
 export type Track = {
   id: string;
@@ -17,12 +16,24 @@ export type Preview = {
   truncated: boolean;
 };
 
+export type DownloadedFile = {
+  name: string;
+  title: string;
+  size: number;
+  url: string;
+  lyrics: {
+    type: 'synced' | 'plain';
+    lines: { timeMs: number | null; text: string }[];
+  } | null;
+};
+
 export type Job = {
   id: string;
   status: 'queued' | 'downloading' | 'completed' | 'failed';
   message: string;
-  files: string[];
+  files: DownloadedFile[];
   created_at: string;
+  completed_at?: string;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -30,36 +41,53 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers || {}),
+      },
     });
   } catch {
-    throw new Error(`Cannot reach downloader at ${API_URL}. Check the laptop IP and that the backend is running.`);
+    throw new Error(`Cannot reach the music server at ${API_URL}.`);
   }
+
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.detail || body.message || 'Request failed.');
+  if (!response.ok) {
+    throw new Error(body.detail || body.message || 'Request failed.');
+  }
   return body as T;
 }
 
 export const api = {
-  health: () => request<{ ok: boolean }>('/api/health'),
-  preview: (url: string) => request<Preview>('/api/preview', {
-    method: 'POST', body: JSON.stringify({ url }),
-  }),
-  download: (data: { url: string; format: 'mp3' | 'mp4'; quality: string; lyrics: boolean }) =>
-    request<Job>('/api/download', { method: 'POST', body: JSON.stringify(data) }),
+  health: () => request<{ ok: boolean; service: string }>('/api/health'),
+  preview: (url: string) =>
+    request<Preview>('/api/preview', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }),
+  download: (data: {
+    url: string;
+    format: 'mp3' | 'mp4';
+    quality: string;
+    lyrics: boolean;
+  }) =>
+    request<Job>('/api/download', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  job: (id: string) => request<Job>(`/api/jobs/${encodeURIComponent(id)}`),
   jobs: () => request<Job[]>('/api/jobs'),
-  library: () => request<Array<{ name: string; title: string; size: number; modified: string; url: string }>>('/api/library'),
-  fileUrl: (name: string) => `${API_URL}/api/files/${encodeURIComponent(name)}`,
 };
 
-export function formatDuration(seconds?: number | null) {
-  if (!seconds || !Number.isFinite(seconds)) return '';
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+export function formatSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), 3);
+  return `${(bytes / 1024 ** index).toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
-export function formatSize(bytes: number) {
-  if (!bytes) return '';
-  return bytes < 1024 * 1024
-    ? `${Math.round(bytes / 1024)} KB`
-    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+export function formatDuration(seconds?: number | null): string {
+  if (seconds == null || !Number.isFinite(seconds)) return '--:--';
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${String(secs).padStart(2, '0')}`;
 }

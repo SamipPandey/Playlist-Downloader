@@ -1,5 +1,10 @@
 import AppTabs from '@/components/app-tabs';
+import { PlayerProvider } from '@/components/player-provider';
 
 export default function RootLayout() {
-  return <AppTabs />;
+  return (
+    <PlayerProvider>
+      <AppTabs />
+    </PlayerProvider>
+  );
 }
