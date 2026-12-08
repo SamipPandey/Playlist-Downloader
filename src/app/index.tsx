@@ -1,98 +1,79 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { api, formatSize } from '@/lib/api';
+import { palette } from '@/constants/palette';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+type Item = { name: string; title: string; size: number; modified: string };
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+export default function ListenScreen() {
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const router = useRouter();
+
+  const load = useCallback(async () => {
+    try { setError(''); setItems(await api.library()); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not load library.'); }
+    finally { setLoading(false); }
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <SafeAreaView style={s.safe}>
+      <FlatList
+        data={items}
+        keyExtractor={x => x.name}
+        contentContainerStyle={s.content}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={palette.red} />}
+        ListHeaderComponent={
+          <View>
+            <View style={s.top}><Text style={s.eyebrow}>YOUR MUSIC</Text><Ionicons name="ellipsis-horizontal" size={23} color={palette.text} /></View>
+            <Text style={s.heading}>Listen now.</Text>
+            <Text style={s.subheading}>Your downloads, all in one place.</Text>
+            <Pressable style={s.addCard} onPress={() => router.push('/explore')}>
+              <View style={s.addIcon}><Ionicons name="add" size={25} color={palette.red} /></View>
+              <View style={{ flex: 1 }}><Text style={s.addTitle}>Add music</Text><Text style={s.addSub}>Import a video or playlist link</Text></View>
+              <Ionicons name="chevron-forward" size={19} color={palette.secondary} />
+            </Pressable>
+            <View style={s.sectionHead}><Text style={s.sectionTitle}>Recently added</Text><Text style={s.count}>{items.length} ITEMS</Text></View>
+            {error ? <Text style={s.error}>{error}</Text> : null}
+            {loading && items.length === 0 ? <ActivityIndicator color={palette.red} style={{ marginTop: 24 }} /> : null}
+            {!loading && items.length === 0 && !error ? (
+              <View style={s.empty}>
+                <Ionicons name="musical-notes" size={34} color={palette.secondary} />
+                <Text style={s.emptyTitle}>Your library is waiting.</Text>
+                <Text style={s.emptyText}>Music you download will appear here.</Text>
+              </View>
+            ) : null}
+          </View>
+        }
+        renderItem={({ item }) => (
+          <View style={s.row}>
+            <View style={s.art}><Ionicons name="musical-note" size={23} color="#FFFFFF" /></View>
+            <View style={{ flex: 1 }}><Text numberOfLines={1} style={s.trackTitle}>{item.title}</Text><Text style={s.trackMeta}>{item.name.toLowerCase().endsWith('.mp4') ? 'VIDEO' : 'AUDIO'} · {formatSize(item.size)}</Text></View>
+            <Ionicons name="ellipsis" size={22} color={palette.secondary} />
+          </View>
+        )}
+      />
+    </SafeAreaView>
   );
 }
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+const s = StyleSheet.create({
+  safe:{flex:1,backgroundColor:palette.background}, content:{paddingHorizontal:22,paddingTop:16,paddingBottom:30},
+  top:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}, eyebrow:{fontSize:11,fontWeight:'700',letterSpacing:1.5,color:palette.red},
+  heading:{fontSize:34,fontWeight:'800',letterSpacing:-1.1,color:palette.text,marginTop:14}, subheading:{fontSize:15,color:palette.secondary,marginTop:5},
+  addCard:{marginTop:24,backgroundColor:palette.grouped,borderRadius:15,padding:15,flexDirection:'row',alignItems:'center',gap:13},
+  addIcon:{width:42,height:42,borderRadius:12,backgroundColor:palette.redSoft,alignItems:'center',justifyContent:'center'},
+  addTitle:{fontSize:15,fontWeight:'700',color:palette.text},addSub:{fontSize:12,color:palette.secondary,marginTop:3},
+  sectionHead:{marginTop:31,marginBottom:12,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  sectionTitle:{fontSize:21,fontWeight:'700',letterSpacing:-.4,color:palette.text},count:{fontSize:10,letterSpacing:1,color:palette.secondary,fontWeight:'700'},
+  row:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:10,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:palette.separator},
+  art:{width:48,height:48,borderRadius:7,backgroundColor:'#9B9BA3',alignItems:'center',justifyContent:'center'},
+  trackTitle:{fontSize:14,fontWeight:'600',color:palette.text},trackMeta:{fontSize:10,color:palette.secondary,marginTop:4,letterSpacing:.5},
+  empty:{alignItems:'center',paddingVertical:44,gap:9},emptyTitle:{fontSize:16,fontWeight:'700',color:palette.text},emptyText:{fontSize:13,color:palette.secondary},
+  error:{color:palette.red,fontSize:12,marginTop:12},
 });

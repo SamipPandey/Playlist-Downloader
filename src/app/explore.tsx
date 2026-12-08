@@ -1,180 +1,100 @@
-import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { api, Preview, formatDuration } from '@/lib/api';
+import { palette } from '@/constants/palette';
 
-import { ExternalLink } from '@/components/external-link';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+export default function AddMusicScreen() {
+  const [url, setUrl] = useState('');
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [format, setFormat] = useState<'mp3'|'mp4'>('mp3');
+  const [quality, setQuality] = useState('192');
+  const [lyrics, setLyrics] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
-  };
-  const theme = useTheme();
+  async function inspect() {
+    setBusy(true); setError(''); setMessage(''); setPreview(null);
+    try { setPreview(await api.preview(url.trim())); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not read link.'); }
+    finally { setBusy(false); }
+  }
 
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
-  });
+  async function download() {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const job = await api.download({ url: url.trim(), format, quality, lyrics });
+      setMessage(`Added to Activity. ${job.message}`);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not start download.'); }
+    finally { setBusy(false); }
+  }
 
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+    <SafeAreaView style={s.safe}>
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        <Text style={s.eyebrow}>MUSIC LIBRARY</Text>
+        <Text style={s.heading}>Add music.</Text>
+        <Text style={s.intro}>Bring a video or playlist into your library.</Text>
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
+        <View style={s.inputWrap}>
+          <Ionicons name="link-outline" size={19} color={palette.secondary} />
+          <TextInput value={url} onChangeText={setUrl} placeholder="Paste a YouTube link" placeholderTextColor={palette.secondary} autoCapitalize="none" autoCorrect={false} keyboardType="url" style={s.input} />
+          {url ? <Pressable onPress={() => {setUrl('');setPreview(null);}}><Ionicons name="close-circle" size={19} color={palette.secondary}/></Pressable> : null}
+        </View>
+        <Pressable disabled={busy || !url.trim()} style={[s.primary, (busy || !url.trim()) && s.disabled]} onPress={inspect}>
+          {busy ? <ActivityIndicator color="#fff"/> : <Text style={s.primaryText}>Find tracks</Text>}
+        </Pressable>
+
+        {preview ? (
+          <View style={s.panel}>
+            <View style={s.panelTop}><Text style={s.panelTitle}>{preview.title}</Text><Text style={s.panelCount}>{preview.count} TRACKS</Text></View>
+            {preview.tracks.slice(0,8).map((track,i)=>(
+              <View style={s.track} key={`${track.id}-${i}`}>
+                <Text style={s.number}>{String(i+1).padStart(2,'0')}</Text>
+                <View style={{flex:1}}><Text style={s.trackTitle} numberOfLines={1}>{track.title}</Text><Text style={s.trackArtist} numberOfLines={1}>{track.artist}</Text></View>
+                <Text style={s.duration}>{formatDuration(track.duration)}</Text>
+              </View>
+            ))}
+            {preview.count > 8 ? <Text style={s.more}>+ {preview.count-8} more tracks</Text> : null}
+            <Text style={s.optionLabel}>FORMAT</Text>
+            <View style={s.segment}>
+              {(['mp3','mp4'] as const).map(v=><Pressable key={v} onPress={()=>setFormat(v)} style={[s.segmentItem,format===v&&s.segmentActive]}><Text style={[s.segmentText,format===v&&s.segmentTextActive]}>{v.toUpperCase()}</Text></Pressable>)}
+            </View>
+            {format === 'mp3' ? <>
+              <Text style={s.optionLabel}>AUDIO QUALITY</Text>
+              <View style={s.segment}>
+                {['128','192','256','320'].map(v=><Pressable key={v} onPress={()=>setQuality(v)} style={[s.segmentItem,quality===v&&s.segmentActive]}><Text style={[s.segmentText,quality===v&&s.segmentTextActive]}>{v}</Text></Pressable>)}
+              </View>
+              <Pressable style={s.toggleRow} onPress={()=>setLyrics(!lyrics)}><Text style={s.toggleText}>Find available lyrics</Text><Ionicons name={lyrics?'checkmark-circle':'ellipse-outline'} size={22} color={lyrics?palette.red:palette.secondary}/></Pressable>
+            </> : null}
+            <Pressable disabled={busy} style={[s.primary,{marginTop:18},busy&&s.disabled]} onPress={download}>
+              {busy ? <ActivityIndicator color="#fff"/> : <Text style={s.primaryText}>Download to laptop</Text>}
             </Pressable>
-          </ExternalLink>
-        </ThemedView>
-
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
-              />
-            </ThemedView>
-          </Collapsible>
-
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
-    </ScrollView>
+            <Text style={s.footnote}>Files are saved to ~/Downloads/Song on your laptop.</Text>
+          </View>
+        ) : null}
+        {message ? <Text style={s.success}>{message}</Text> : null}
+        {error ? <Text style={s.error}>{error}</Text> : null}
+        <Text style={s.disclaimer}>Only download media you own or have permission to save. Spotify links are not supported in this first mobile release.</Text>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
-  },
-  contentContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
-  },
-  titleContainer: {
-    gap: Spacing.three,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
-  },
-  centerText: {
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    justifyContent: 'center',
-    gap: Spacing.one,
-    alignItems: 'center',
-  },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-  },
-  collapsibleContent: {
-    alignItems: 'center',
-  },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
-  },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
-  },
+const s=StyleSheet.create({
+ safe:{flex:1,backgroundColor:palette.background},content:{padding:22,paddingTop:18,paddingBottom:40},
+ eyebrow:{fontSize:11,fontWeight:'700',letterSpacing:1.5,color:palette.red},heading:{fontSize:34,fontWeight:'800',letterSpacing:-1.1,color:palette.text,marginTop:14},
+ intro:{fontSize:15,color:palette.secondary,marginTop:5,marginBottom:25},
+ inputWrap:{height:54,borderRadius:12,backgroundColor:palette.grouped,paddingHorizontal:14,flexDirection:'row',alignItems:'center',gap:10},
+ input:{flex:1,fontSize:14,color:palette.text},primary:{height:50,borderRadius:12,backgroundColor:palette.red,alignItems:'center',justifyContent:'center',marginTop:12},
+ primaryText:{fontSize:15,fontWeight:'700',color:'#fff'},disabled:{opacity:.45},
+ panel:{marginTop:24},panelTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:10},panelTitle:{fontSize:18,fontWeight:'700',color:palette.text,flex:1,paddingRight:10},panelCount:{fontSize:10,fontWeight:'700',color:palette.secondary,letterSpacing:.8},
+ track:{flexDirection:'row',alignItems:'center',paddingVertical:11,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:palette.separator,gap:12},
+ number:{width:20,fontSize:11,color:palette.secondary,fontVariant:['tabular-nums']},trackTitle:{fontSize:13,fontWeight:'600',color:palette.text},trackArtist:{fontSize:11,color:palette.secondary,marginTop:3},duration:{fontSize:11,color:palette.secondary},
+ more:{fontSize:12,color:palette.secondary,marginTop:10},optionLabel:{fontSize:10,fontWeight:'700',letterSpacing:1,color:palette.secondary,marginTop:22,marginBottom:9},
+ segment:{flexDirection:'row',backgroundColor:palette.grouped,borderRadius:10,padding:3},segmentItem:{flex:1,paddingVertical:10,alignItems:'center',borderRadius:8},segmentActive:{backgroundColor:'#fff'},segmentText:{fontSize:12,fontWeight:'600',color:palette.secondary},segmentTextActive:{color:palette.text},
+ toggleRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingVertical:15},toggleText:{fontSize:13,color:palette.text},
+ footnote:{fontSize:11,color:palette.secondary,textAlign:'center',marginTop:10},success:{color:palette.green,fontSize:13,marginTop:16},error:{color:palette.red,fontSize:12,marginTop:14},
+ disclaimer:{fontSize:11,color:palette.secondary,lineHeight:17,marginTop:26},
 });

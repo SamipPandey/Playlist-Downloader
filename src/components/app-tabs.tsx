@@ -1,32 +1,39 @@
-import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
-
-import { Colors } from '@/constants/theme';
+import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { palette } from '@/constants/palette';
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
   return (
-    <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/home.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: palette.red,
+        tabBarInactiveTintColor: palette.secondary,
+        tabBarStyle: {
+          backgroundColor: palette.background,
+          borderTopColor: palette.separator,
+          height: 84,
+          paddingTop: 8,
+          paddingBottom: 24,
+        },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+      }}>
+      <Tabs.Screen name="index" options={{
+        title: 'Listen',
+        tabBarIcon: ({ color, size }) => <Ionicons name="play-circle" color={color} size={size} />,
+      }} />
+      <Tabs.Screen name="explore" options={{
+        title: 'Add Music',
+        tabBarIcon: ({ color, size }) => <Ionicons name="add-circle" color={color} size={size} />,
+      }} />
+      <Tabs.Screen name="queue" options={{
+        title: 'Activity',
+        tabBarIcon: ({ color, size }) => <Ionicons name="time" color={color} size={size} />,
+      }} />
+      <Tabs.Screen name="settings" options={{
+        title: 'Settings',
+        tabBarIcon: ({ color, size }) => <Ionicons name="settings" color={color} size={size} />,
+      }} />
+    </Tabs>
   );
 }
