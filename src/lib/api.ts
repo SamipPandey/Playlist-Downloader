@@ -1,5 +1,6 @@
-export const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-
+export const API_URL =
+  process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  "https://playlist-downloader-0up5.onrender.com";
 export type Track = {
   id: string;
   title: string;
